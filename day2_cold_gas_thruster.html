@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CO2 Cold Gas Thruster Simulator</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#141924; --panel2:#1b2230; --line:#2a3344;
+    --text:#e8edf5; --muted:#8a94a6; --accent:#4d9eff; --accent2:#3ddc97; --warn:#ffb020;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    max-width:480px;margin:0 auto;overflow-x:hidden;}
+  .wrap{padding:12px 12px 40px;}
+  header{padding:14px 4px 10px;}
+  h1{font-size:17px;margin:0 0 2px;font-weight:700;}
+  .sub{font-size:11.5px;color:var(--muted);line-height:1.4;}
+  .badge{display:inline-block;background:var(--accent);color:#04121f;font-size:10px;font-weight:700;
+    padding:2px 7px;border-radius:20px;margin-bottom:6px;letter-spacing:.4px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;}
+  .card h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 12px;}
+  .row{margin-bottom:14px;} .row:last-child{margin-bottom:0;}
+  .rowhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .rowhead label{font-size:13px;font-weight:500;}
+  .rowhead .val{font-size:13px;color:var(--accent2);font-weight:700;font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%;height:34px;-webkit-appearance:none;background:transparent;}
+  input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;
+    background:linear-gradient(90deg,var(--accent),var(--line));}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;height:20px;width:20px;border-radius:50%;
+    background:#fff;border:3px solid var(--accent);margin-top:-8px;}
+  .hint{font-size:10.5px;color:var(--muted);margin-top:3px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .metric{background:var(--panel2);border-radius:10px;padding:10px 10px 9px;border:1px solid var(--line);}
+  .metric .m-label{font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:3px;}
+  .metric .m-value{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .metric .m-unit{font-size:10.5px;color:var(--muted);margin-left:2px;}
+  .metric.hi .m-value{color:var(--accent);} .metric.ok .m-value{color:var(--accent2);}
+  .metric.warn .m-value{color:var(--warn);}
+  canvas{width:100%;display:block;background:var(--panel2);border-radius:10px;border:1px solid var(--line);}
+  .legend{display:flex;gap:14px;font-size:10.5px;color:var(--muted);margin-top:8px;flex-wrap:wrap;}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+  .costtable{width:100%;border-collapse:collapse;font-size:12px;}
+  .costtable td{padding:6px 2px;border-bottom:1px solid var(--line);}
+  .costtable td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
+  .costtable tr.total td{border-top:2px solid var(--line);border-bottom:none;font-weight:800;color:var(--accent2);padding-top:9px;}
+  .note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);}
+  .flag{background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.35);border-radius:10px;padding:9px 10px;
+    font-size:11px;color:#ffd28a;line-height:1.5;margin-top:10px;}
+  .history{background:rgba(77,158,255,.08);border:1px solid rgba(77,158,255,.3);border-radius:10px;
+    padding:10px;font-size:11.5px;color:#bcdcff;line-height:1.55;}
+  .status{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;}
+  footer{text-align:center;font-size:10px;color:var(--muted);padding:16px 4px 4px;line-height:1.8;}
+  footer a{color:var(--accent);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">DAY 2 · AEROSPACE SERIES</span>
+    <h1>CO₂ Cold Gas Thruster Simulator</h1>
+    <div class="sub">CubeSat / small-satellite attitude control thruster — stored high-pressure CO₂ blown down through a converging-diverging nozzle. No combustion, no propellant license, simplest propulsion system that flies.</div>
+  </header>
+
+  <div class="card">
+    <h2>📅 Space history — this date</h2>
+    <div class="history" id="history_fact">Loading…</div>
+  </div>
+
+  <div class="card">
+    <h2>⚙ Thruster design inputs</h2>
+    <div class="row">
+      <div class="rowhead"><label>Tank pressure (P₀)</label><span class="val" id="v_p0">120 bar</span></div>
+      <input type="range" id="p0" min="20" max="200" step="1" value="120">
+    </div>
+    <div class="row">
+      <div class="rowhead"><label>Tank volume</label><span class="val" id="v_vol">1.0 L</span></div>
+      <input type="range" id="vol" min="0.2" max="5" step="0.1" value="1.0">
+    </div>
+    <div class="row">
+      <div class="rowhead"><label>Throat diameter</label><span class="val" id="v_dt">0.8 mm</span></div>
+      <input type="range" id="dt_dia" min="0.3" max="3" step="0.1" value="0.8">
+    </div>
+    <div class="row">
+      <div class="rowhead"><label>Nozzle expansion ratio (ε)</label><span class="val" id="v_eps">4.0</span></div>
+      <input type="range" id="eps" min="1.5" max="8" step="0.5" value="4">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🔥 Live output (t = <span id="tnow">0.0</span> s)</h2>
+    <div class="grid2">
+      <div class="metric hi"><div class="m-label">Thrust</div><div class="m-value" id="o_thrust">–</div><span class="m-unit">mN</span></div>
+      <div class="metric ok"><div class="m-label">Isp</div><div class="m-value" id="o_isp">–</div><span class="m-unit">s</span></div>
+      <div class="metric"><div class="m-label">Tank pressure</div><div class="m-value" id="o_p">–</div><span class="m-unit">bar</span></div>
+      <div class="metric"><div class="m-label">Mass flow</div><div class="m-value" id="o_mdot">–</div><span class="m-unit">g/s</span></div>
+      <div class="metric"><div class="m-label">Gas remaining</div><div class="m-value" id="o_mrem">–</div><span class="m-unit">g</span></div>
+      <div class="metric warn"><div class="m-label">Flow state</div><div class="m-value" id="o_state" style="font-size:13px">–</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📈 Thrust &amp; pressure decay (full blowdown)</h2>
+    <canvas id="chart" width="440" height="220"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:#4d9eff"></i>Thrust (mN)</span>
+      <span><i class="dot" style="background:#3ddc97"></i>Tank P (bar)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📊 Burn summary</h2>
+    <div class="grid2">
+      <div class="metric"><div class="m-label">Total impulse</div><div class="m-value" id="s_impulse">–</div><span class="m-unit">mN·s</span></div>
+      <div class="metric"><div class="m-label">Firing duration</div><div class="m-value" id="s_time">–</div><span class="m-unit">s</span></div>
+      <div class="metric"><div class="m-label">Initial gas mass</div><div class="m-value" id="s_m0">–</div><span class="m-unit">g</span></div>
+      <div class="metric"><div class="m-label">Throat area</div><div class="m-value" id="s_at">–</div><span class="m-unit">mm²</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💰 Estimated cost — this configuration</h2>
+    <table class="costtable" id="costtable"></table>
+    <div class="flag" id="crore_note"></div>
+    <div class="note">Rates: industrial CO₂ ₹60/kg, composite/aluminium high-pressure tank sized to volume+pressure, solenoid micro-valve ₹3,500 flat, machined/3D-printed micro-nozzle ₹1,200 flat, pressure regulator+relief ₹3,000 flat, tubing/fittings ₹1,500 flat. Full breakdown and flight-qualification cost in the research paper.</div>
+  </div>
+
+  <footer>
+    Educational isothermal-blowdown approximation (choked isentropic nozzle flow, γ=1.289 for CO₂). Not flight-qualified.<br>
+    © 2026 Mayank Swaraj · Mayank Creations · Daily AeroSpace Series — Day 2<br>
+    <a href="https://www.linkedin.com/in/mayank-swaraj-4b84b6410" target="_blank">LinkedIn</a> ·
+    <a href="https://github.com/mayankswaraj18cr-cmd" target="_blank">GitHub</a>
+  </footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const map={p0:'v_p0',vol:'v_vol',dt_dia:'v_dt',eps:'v_eps'};
+const fmt={p0:v=>v.toFixed(0)+' bar', vol:v=>v.toFixed(1)+' L', dt_dia:v=>v.toFixed(1)+' mm', eps:v=>v.toFixed(1)};
+Object.keys(map).forEach(id=>{
+  $(id).addEventListener('input',()=>{ $(map[id]).textContent=fmt[id](parseFloat($(id).value)); simulate(); });
+});
+
+const GAMMA=1.289, R=188.9, T0=293, PA=1.013e5, CD=0.85, G0=9.81;
+const CHOKE_RATIO=Math.pow(2/(GAMMA+1), GAMMA/(GAMMA-1)); // Pa/P below this => choked
+
+function machFromAreaRatio(eps,gamma){
+  function areaRatio(M){ return (1/M)*Math.pow((2/(gamma+1))*(1+(gamma-1)/2*M*M),(gamma+1)/(2*(gamma-1))); }
+  let lo=1.0001, hi=15;
+  for(let i=0;i<60;i++){ let mid=(lo+hi)/2; if(areaRatio(mid)<eps) lo=mid; else hi=mid; }
+  return (lo+hi)/2;
+}
+
+function simulate(){
+  const P0=parseFloat($('p0').value)*1e5;
+  const V=parseFloat($('vol').value)/1000; // m3
+  const dt_m=parseFloat($('dt_dia').value)/1000;
+  const eps=parseFloat($('eps').value);
+  const At=Math.PI/4*dt_m*dt_m;
+
+  const Me=machFromAreaRatio(eps,GAMMA);
+  const PeOverPc=Math.pow(1+(GAMMA-1)/2*Me*Me, -GAMMA/(GAMMA-1));
+
+  let m=P0*V/(R*T0);
+  const m0=m;
+  let t=0, dt=0.02;
+  const ts=[],Fs=[],Ps=[];
+  let impulse=0, choked=true, steps=0;
+
+  while(steps<6000){
+    const P=m*R*T0/V;
+    if(PA/P >= CHOKE_RATIO || m<=0.01*m0){ choked=false; break; }
+    const mdot=CD*At*P*Math.sqrt(GAMMA/(R*T0))*Math.pow(2/(GAMMA+1), (GAMMA+1)/(2*(GAMMA-1)));
+    const Pe=P*PeOverPc;
+    const Te=T0*Math.pow(PeOverPc,(GAMMA-1)/GAMMA);
+    const Ve=Me*Math.sqrt(GAMMA*R*Te);
+    const Ae=At*eps;
+    const F=mdot*Ve+(Pe-PA)*Ae;
+    ts.push(t); Fs.push(F*1000); Ps.push(P/1e5); // mN, bar
+    impulse+=F*dt*1000;
+    m-=mdot*dt; t+=dt; steps++;
+  }
+
+  const last=ts.length-1;
+  const P_last=m*R*T0/V;
+  const mdot_last = last>=0 ? (Fs[last]/1000)/( (Me*Math.sqrt(GAMMA*R*T0*Math.pow(PeOverPc,(GAMMA-1)/GAMMA))) + (P_last*PeOverPc-PA)*(At*eps)/1 ) : 0;
+
+  $('tnow').textContent=t.toFixed(1);
+  $('o_thrust').textContent= last>=0 ? Fs[last].toFixed(0) : '0';
+  $('o_p').textContent=(P_last/1e5).toFixed(1);
+  $('o_mrem').textContent=(m*1000).toFixed(1);
+  $('o_state').textContent= choked ? 'choked' : (m<=0.01*m0 ? 'gas depleted' : 'unchoked — flow stopped');
+
+  const mdotNow = last>=0 ? CD*At*(Ps[last]*1e5)*Math.sqrt(GAMMA/(R*T0))*Math.pow(2/(GAMMA+1),(GAMMA+1)/(2*(GAMMA-1))) : 0;
+  $('o_mdot').textContent=(mdotNow*1000).toFixed(2);
+  const IspNow = last>=0 && mdotNow>0 ? (Fs[last]/1000)/(mdotNow*G0) : 0;
+  $('o_isp').textContent=IspNow.toFixed(1);
+
+  $('s_impulse').textContent=impulse.toFixed(0);
+  $('s_time').textContent=t.toFixed(2);
+  $('s_m0').textContent=(m0*1000).toFixed(1);
+  $('s_at').textContent=(At*1e6).toFixed(3);
+
+  drawChart(ts,Fs,Ps);
+  updateCost(m0,V,P0);
+}
+
+function drawChart(ts,F,P){
+  const c=$('chart'); const ctx=c.getContext('2d'); const w=c.width,h=c.height;
+  ctx.clearRect(0,0,w,h);
+  if(ts.length<2){ ctx.fillStyle='#8a94a6'; ctx.font='11px sans-serif'; ctx.fillText('Flow unchoked immediately — raise tank pressure or reduce throat size',10,h/2); return; }
+  const maxF=Math.max(...F)*1.15, maxT=ts[ts.length-1], maxP=Math.max(...P)*1.15;
+  const pad=28;
+  ctx.strokeStyle='#2a3344'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){ const y=pad+(h-2*pad)*i/4; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(w-8,y); ctx.stroke(); }
+  function plot(arr,scale,color){
+    ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
+    arr.forEach((v,i)=>{ const x=pad+(w-pad-8)*(ts[i]/maxT); const y=h-pad-(h-2*pad)*(v/scale);
+      if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.stroke();
+  }
+  plot(F,maxF,'#4d9eff');
+  plot(P.map(v=>v/maxP*maxF),maxF,'#3ddc97');
+  ctx.fillStyle='#8a94a6'; ctx.font='10px sans-serif';
+  ctx.fillText('0s',pad,h-8); ctx.fillText(maxT.toFixed(2)+'s',w-46,h-8);
+}
+
+function updateCost(m0,V,P0){
+  const CO2_RATE=60;
+  const gasCost=m0*CO2_RATE;
+  const tankFactor = (P0/1e5) * V * 45; // rough composite/Al tank scaling with pressure*volume
+  const tankCost = Math.max(3000, tankFactor);
+  const valve=3500, nozzle=1200, reg=3000, fittings=1500;
+  const total=gasCost+tankCost+valve+nozzle+reg+fittings;
+  const rows=[
+    ['CO₂ propellant ('+(m0*1000).toFixed(1)+' g)', gasCost],
+    ['High-pressure tank ('+V.toFixed(1)+' L @ '+(P0/1e5).toFixed(0)+' bar)', tankCost],
+    ['Solenoid micro-valve', valve],
+    ['Machined/3D-printed nozzle', nozzle],
+    ['Pressure regulator + relief valve', reg],
+    ['Tubing, fittings, sealant', fittings],
+  ];
+  let html=''; rows.forEach(r=>{ html+=`<tr><td>${r[0]}</td><td>₹${r[1].toLocaleString('en-IN',{maximumFractionDigits:0})}</td></tr>`; });
+  html+=`<tr class="total"><td>Prototype hardware total</td><td>₹${total.toLocaleString('en-IN',{maximumFractionDigits:0})}</td></tr>`;
+  $('costtable').innerHTML=html;
+  $('crore_note').textContent=`Single breadboard thruster ≈ ₹${(total/1000).toFixed(1)}k — a few thousand rupees, the cheapest propulsion class that exists. A space-rated, vibration/thermal-vac qualified CubeSat propulsion module (flight valves, tank quals, qualification test campaign) scales to roughly ₹40 lakh–1.3 crore per qualified unit. See research paper Section 6.`;
+}
+
+const HISTORY_FACTS = [
+  {date:"March 18, 1965", fact:"Soviet cosmonaut Alexei Leonov performed the first human spacewalk from Voskhod 2, spending about 12 minutes outside the capsule and nearly failing to re-enter after his suit ballooned in the vacuum."},
+  {date:"November 3, 1957", fact:"Sputnik 2 launched carrying Laika, the first living animal to orbit Earth — a Soviet street dog whose flight proved orbital biology was survivable, though she did not survive re-entry."},
+  {date:"February 20, 1962", fact:"John Glenn became the first American to orbit Earth aboard Friendship 7, completing three orbits in under 5 hours."},
+  {date:"June 3, 1965", fact:"Ed White performed the first American spacewalk during Gemini 4, using a hand-held oxygen jet gun for manual maneuvering — an early cold-gas thruster used by a human being."},
+  {date:"April 19, 1975", fact:"India launched its first satellite, Aryabhata, aboard a Soviet Kosmos-3M rocket from Kapustin Yar — the beginning of the Indian satellite program."},
+  {date:"July 18, 1980", fact:"ISRO successfully launched Rohini RS-1 aboard the SLV-3, making India the sixth country to independently place a satellite into orbit."},
+  {date:"October 15, 2008", fact:"India's Chandrayaan-1 launched from Sriharikota, later confirming the presence of water molecules on the Moon's surface via its NASA-supplied Moon Mineralogy Mapper."},
+];
+const idx = Math.floor(Math.random()*HISTORY_FACTS.length);
+$('history_fact').innerHTML = `<b>${HISTORY_FACTS[idx].date}</b> — ${HISTORY_FACTS[idx].fact}`;
+
+simulate();
+</script>
+</body>
+</html>
